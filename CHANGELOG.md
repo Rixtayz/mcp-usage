@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-29
+
 ### Fixed
 
 - Records containing a raw U+2028, U+2029 or lone carriage return inside a string were cut in two and dropped as malformed lines. Transcripts are now split on line feeds only. On a real 2 GB history this recovered 69 lost records.
@@ -48,6 +50,7 @@ First public release.
 - Streaming parser for Claude Code 2.1.233 – 2.1.274 transcripts, including subagent transcripts.
 - Privacy tests that assert no transcript content reaches the library, CLI or MCP output.
 
-[Unreleased]: https://github.com/Rixtayz/mcp-usage/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/Rixtayz/mcp-usage/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/Rixtayz/mcp-usage/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Rixtayz/mcp-usage/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Rixtayz/mcp-usage/releases/tag/v0.1.0
