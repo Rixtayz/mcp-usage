@@ -1,6 +1,19 @@
 const PREFIX = "mcp__";
 const SEPARATOR = "__";
 
+/** Longer than any real server or tool name; keeps a hostile name from flooding the report. */
+const MAX_NAME_LENGTH = 200;
+/** Control, format (bidi, zero-width) and line/paragraph separator characters. */
+const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+
+/**
+ * Names are the only transcript strings that reach the output, and anyone can
+ * name a server. Drop what could repaint a terminal or hide text, cap the rest.
+ */
+export function cleanName(raw: string): string {
+  return raw.replace(UNPRINTABLE, "").trim().slice(0, MAX_NAME_LENGTH);
+}
+
 export interface ToolName {
   server: string;
   tool: string;

@@ -1,3 +1,4 @@
+import { appendFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { parseFile, parseLine, type ParseContext } from "../src/parser.js";
 import type { Event } from "../src/types.js";
@@ -122,6 +123,33 @@ describe("parseLine", () => {
     expect(parseLine('{"type":"assistant","tool_use" oops', ctx())).toBeNull();
   });
 
+  it("keeps only timestamps that are real dates, normalized to ISO", () => {
+    const at = (timestamp: string) =>
+      parseLine(assistantCall({ id: "x", name: "mcp__srv__tool", timestamp }), ctx())?.[0];
+    expect(at("2026-09-01T12:00:00+02:00")).toMatchObject({ timestamp: TS });
+    expect(at("SECRET_NOT_A_DATE")).toMatchObject({ kind: "call", timestamp: undefined });
+  });
+
+  it("strips control and invisible characters from names and caps their length", () => {
+    const esc = "\u001b[31m";
+    const call = parseLine(assistantCall({ id: "x", name: `mcp__s\u0007rv__to${esc}ol` }), ctx());
+    expect(call?.[0]).toMatchObject({ server: "srv", tool: "to[31mol" });
+    const events = parseLine(
+      toolsDelta({
+        added: ["mcp__srv__a\u202eb"],
+        failed: [`evil${esc}\u2028name`, "\u0000"],
+        needsAuth: ["x".repeat(500)],
+      }),
+      ctx(),
+    );
+    expect(events).toMatchObject([
+      { kind: "availability", added: ["mcp__srv__ab"] },
+      { kind: "health", failed: ["evil[31mname"], needsAuth: ["x".repeat(200)] },
+    ]);
+    const roster = parseLine(instructionsDelta({ names: ["claude.ai\u200b Context7\r\n"] }), ctx());
+    expect(roster).toMatchObject([{ canonicalIds: ["claude.ai Context7"] }]);
+  });
+
   it("survives records with missing or wrongly typed fields", () => {
     const lines = [
       '{"type":"assistant"}',
@@ -152,5 +180,32 @@ describe("parseFile", () => {
     expect(events.map((e) => e.kind)).toEqual(["availability", "call", "result"]);
     expect(events[2]).toMatchObject({ bytes: 3_000_000 });
     expect(stats.linesSkipped).toBe(1);
+  });
+
+  it("splits records on line feeds only, never on U+2028, U+2029 or a lone CR inside a string", async () => {
+    const dir = await makeConfigDir();
+    const content = "a\u2028b\u2029c";
+    const file = await writeTranscript(dir, {
+      lines: [
+        assistantCall({ id: "toolu_1", name: "mcp__srv__tool" }),
+        userResult({ id: "toolu_1", content }),
+        assistantCall({ id: "toolu_2", name: "mcp__srv__tool" }) + "\r",
+        "",
+      ],
+    });
+    const events: Event[] = [];
+    const stats = await parseFile(file, (e) => events.push(e));
+    expect(events.map((e) => e.kind)).toEqual(["call", "result", "call"]);
+    expect(events[1]).toMatchObject({ bytes: Buffer.byteLength(content) });
+    expect(stats.linesSkipped).toBe(0);
+  });
+
+  it("reads a final line that has no trailing newline", async () => {
+    const dir = await makeConfigDir();
+    const file = await writeTranscript(dir, { lines: [sidecar()] });
+    await appendFile(file, assistantCall({ id: "toolu_1", name: "mcp__srv__tool" }));
+    const events: Event[] = [];
+    await parseFile(file, (e) => events.push(e));
+    expect(events.map((e) => e.kind)).toEqual(["call"]);
   });
 });
