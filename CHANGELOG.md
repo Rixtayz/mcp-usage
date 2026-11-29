@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Records containing a raw U+2028, U+2029 or lone carriage return inside a string were cut in two and dropped as malformed lines. Transcripts are now split on line feeds only. On a real 2 GB history this recovered 69 lost records.
+- A transcript deleted during the scan, a dangling symlink or an unreadable project folder no longer aborts the whole report. It is counted as unreadable.
+
+### Security
+
+- Server and tool names are stripped of control, bidirectional and zero-width characters and capped at 200 characters before they are printed, so a hostile server name cannot repaint the terminal or hide text in a tool result.
+- Timestamps are printed only when they parse as a date, and always in ISO form.
+- MCP tool errors no longer repeat system error messages, which could name a transcript file and, through its path, a project. Only the error code is returned.
+- Dependencies: `zod` 4.6.7 (GHSA-mrhx-c7xc-m3w5) and `@modelcontextprotocol/sdk` 1.32.2. `npm audit` reports no known vulnerability.
+- A test now fails if the source imports anything that can reach the network, spawn a process or write a file.
+- CI runs with a read-only token and actions pinned to a commit.
+
 ### Changed
 
 - `engines` now requires Node.js 22 or newer, matching the README, the badge and CI (vitest 5 no longer runs on Node 20, which reached end of life in April 2026).

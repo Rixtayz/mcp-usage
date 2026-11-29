@@ -1,4 +1,5 @@
-import { utimes } from "node:fs/promises";
+import { chmod, mkdir, symlink, utimes } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { analyze } from "../src/analyze.js";
 import { ProjectsDirNotFoundError, slugify } from "../src/scan.js";
@@ -94,6 +95,26 @@ describe("analyze", () => {
     const report = await analyze({ dir, project: "C:\\Users\\me\\Beta.app" });
     expect(report.servers.map((s) => s.server)).toEqual(["b"]);
   });
+
+  // Windows needs elevated rights for symlinks and ignores POSIX modes.
+  it.skipIf(process.platform === "win32")(
+    "counts dangling links and unreadable project folders instead of failing",
+    async () => {
+      const dir = await makeConfigDir();
+      await writeTranscript(dir, { slug: "ok", lines: [toolsDelta({ added: ["mcp__srv__t"] })] });
+      await symlink(join(dir, "nowhere"), join(dir, "projects", "ok", "dangling.jsonl"));
+      const locked = join(dir, "projects", "SECRET_PROJECT");
+      await mkdir(locked);
+      await chmod(locked, 0o000);
+      try {
+        const report = await analyze({ dir });
+        expect(report.summary).toMatchObject({ filesScanned: 1, filesFailed: 2, servers: 1 });
+        expect(JSON.stringify(report)).not.toContain("SECRET");
+      } finally {
+        await chmod(locked, 0o700);
+      }
+    },
+  );
 
   it("throws a typed error when the projects directory is missing", async () => {
     await expect(analyze({ dir: "/definitely/not/here" })).rejects.toBeInstanceOf(ProjectsDirNotFoundError);

@@ -26,8 +26,8 @@ Four tools, all read-only:
 Design choices:
 
 - **Exact, not guessed.** Claude Code already records, in every session, which MCP tools were available and which servers failed or needed auth. "Available but never used" is a set difference over your own logs, not a heuristic.
-- **Private by construction.** No network code at all. The output holds server names, tool names, counts, byte totals and timestamps — never prompts, responses, tool inputs, tool outputs, file paths or error messages. The test fixtures plant `SECRET_*` markers everywhere private content lives in a real transcript, and the tests assert none of them reach the library, the CLI or the MCP output.
-- **Fast on big histories.** Transcripts are streamed line by line and lines that cannot matter are skipped before `JSON.parse`: ~360 MB of history (including a 90 MB session) scans in about 3 seconds.
+- **Private by construction.** No network code at all. The output holds server names, tool names, counts, byte totals and timestamps — never prompts, responses, tool inputs, tool outputs, file paths or error messages. The test fixtures plant `SECRET_*` markers everywhere private content lives in a real transcript, and the tests assert none of them reach the library, the CLI or the MCP output. Another test fails the build if the source ever imports something that can reach the network, spawn a process or write a file.
+- **Fast on big histories.** Transcripts are streamed line by line and lines that cannot matter are skipped before `JSON.parse`: 2 GB of history scans in about 6 seconds on a laptop.
 - **Hygiene, not billing.** Cost analyzers (ccusage, agent-cost-mcp, …) tell you how many tokens and dollars you spent. This tells you which servers earn their place.
 - Every tool ships a strict input schema and MCP annotations (`readOnlyHint`, `idempotentHint`) so hosts can auto-approve them.
 
@@ -125,7 +125,7 @@ Recommendations, in priority order:
 ## Development
 
 ```bash
-npm test          # vitest: name parsing, streaming parser, aggregation, rules, CLI, MCP tools over an in-memory transport
+npm test          # vitest: name parsing, streaming parser, aggregation, rules, CLI, MCP tools over an in-memory transport, privacy guarantees
 npm run typecheck
 npm run inspect   # MCP Inspector against the built server
 ```
@@ -150,10 +150,11 @@ Stack: `@modelcontextprotocol/sdk` v1, zod v4, nothing else at runtime. Design n
 
 ## Things worth knowing
 
-- **The transcript format is not a public API.** It is parsed defensively — every field optional, unknown records ignored, malformed lines counted and skipped — but a future Claude Code release can still break it. Tested against Claude Code 2.1.233 – 2.1.274.
+- **The transcript format is not a public API.** It is parsed defensively — every field optional, unknown records ignored, malformed lines counted and skipped — but a future Claude Code release can still break it. Tested against Claude Code 2.1.233 – 2.1.332.
 - **Token figures are estimates**: result bytes ÷ 4, text only. Transcripts record no per-result token count, and image results are not counted.
 - **Tool names are split on the first `__`** after the `mcp__` prefix. Server ids can contain underscores, hyphens, dots or be a bare UUID, and tool names can contain `__` themselves, so a naive `split("__")` miscounts.
 - The same connector can appear under two names — a readable one in the CLI, a UUID in the desktop app. They are not merged.
+- **Names are untrusted.** Anyone can name an MCP server, and names are the only transcript strings that reach the output. Control, bidirectional and zero-width characters are removed and long names are cut at 200 characters.
 - Servers bundled with the Claude desktop app (`ccd_*`) are reported but never flagged for disconnection: you cannot remove them.
 - Claude Code deletes old transcripts, so a long `--since` window only sees what is still on disk.
 - **Claude Code only**, for now. Adapters for other clients are welcome.

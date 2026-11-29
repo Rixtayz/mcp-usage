@@ -62,6 +62,10 @@ Rules:
   `bytes / 4` and is always labeled an estimate.
 - Files can reach ~90 MB with single lines above 10 MB: stream, never load whole
   files. Unparseable lines are skipped and counted, never fatal.
+- One record per `\n`. `node:readline` must not be used: it also breaks lines on
+  U+2028, U+2029 and a lone CR, which JSON leaves unescaped inside strings, so a
+  record holding one is cut in two. Splitting on `\n` only also keeps the
+  guarantee that text inside a record can never be read as a record of its own.
 - Sidecar record types (`ai-title`, `mode`, `last-prompt`, …) lack `uuid` and
   `version`; dispatch on `type` first and ignore unknown types.
 
@@ -176,10 +180,20 @@ Output contains server names, tool names, counts, byte totals and timestamps.
 It never contains message text, tool inputs, tool outputs, file paths from
 transcripts, or error message bodies. A test enforces this on the fixtures.
 
+Names are the only free-form transcript strings that reach the output, and a
+server can be named by anyone (a shared connector, a project `.mcp.json`). The
+parser removes control, format and separator characters from every name and
+caps it at 200 characters. Timestamps are re-serialized from a parsed date, so
+no other string can travel in that field. MCP tool errors carry an error code,
+never a system message, because such a message can hold a transcript path.
+
+`tests/guarantees.test.ts` lists the modules and file system functions the
+source may import. Network, process and write APIs are not on the list.
+
 ## Error handling
 
 - Missing projects directory → clear message, exit code 1 (CLI) / tool error (MCP).
-- Unreadable file → skipped, counted in `filesFailed`.
+- Unreadable file or project folder → skipped, counted in `filesFailed`.
 - Malformed JSON line → skipped, counted in `linesSkipped`.
 - Unknown `server` in `server_details` → tool error listing close matches.
 

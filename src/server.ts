@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { analyze, DEFAULT_SINCE_DAYS } from "./analyze.js";
 import { DEFAULT_MIN_SESSIONS } from "./recommend.js";
+import { ProjectsDirNotFoundError } from "./scan.js";
 import type { ServerStats } from "./types.js";
 import { VERSION } from "./version.js";
 
@@ -39,6 +40,17 @@ const fail = (message: string) => ({
 
 type ToolResult = ReturnType<typeof ok> | ReturnType<typeof fail>;
 
+/**
+ * What a tool may say about a failure. A system error message can name a
+ * transcript file, and its path names a project, so only the error code passes.
+ */
+export function errorText(e: unknown): string {
+  if (e instanceof ProjectsDirNotFoundError) return e.message;
+  const code = typeof e === "object" && e !== null && "code" in e ? e.code : undefined;
+  const known = typeof code === "string" && /^[A-Z][A-Z0-9_]{1,31}$/.test(code);
+  return `Could not read the transcripts (${known ? code : "unexpected error"}).`;
+}
+
 /** Turns thrown errors (missing transcripts directory, …) into MCP tool errors. */
 const guarded =
   <A>(handler: (args: A) => Promise<ToolResult>) =>
@@ -46,7 +58,7 @@ const guarded =
     try {
       return await handler(args);
     } catch (e) {
-      return fail(e instanceof Error ? e.message : String(e));
+      return fail(errorText(e));
     }
   };
 

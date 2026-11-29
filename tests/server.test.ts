@@ -1,7 +1,8 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { beforeAll, describe, expect, it } from "vitest";
-import { createServer } from "../src/server.js";
+import { ProjectsDirNotFoundError } from "../src/scan.js";
+import { createServer, errorText } from "../src/server.js";
 import {
   assistantCall,
   instructionsDelta,
@@ -106,5 +107,13 @@ describe("MCP server", () => {
     const { res, text } = await call("usage_summary", {}, c);
     expect(res.isError).toBe(true);
     expect(text).toContain("does not exist");
+  });
+
+  it("never echoes the message of an unexpected error, which may hold a transcript path", () => {
+    const e = Object.assign(new Error("ENOENT: no such file, stat '/home/me/SECRET_PROJECT/s.jsonl'"), { code: "ENOENT" });
+    expect(errorText(e)).toBe("Could not read the transcripts (ENOENT).");
+    expect(errorText(new Error("SECRET"))).toBe("Could not read the transcripts (unexpected error).");
+    expect(errorText({ code: "SECRET not a code" })).toBe("Could not read the transcripts (unexpected error).");
+    expect(errorText(new ProjectsDirNotFoundError("/x/projects"))).toContain("/x/projects does not exist");
   });
 });
