@@ -5,6 +5,7 @@
 [![Node](https://img.shields.io/badge/node-%E2%89%A522-339933)](package.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.Rixtayz%2Fmcp--usage-6f42c1)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Rixtayz/mcp-usage)
+[![Rixtayz/mcp-usage MCP server](https://glama.ai/mcp/servers/Rixtayz/mcp-usage/badges/score.svg)](https://glama.ai/mcp/servers/Rixtayz/mcp-usage)
 
 ![mcp-usage: find out which of your MCP servers you actually use](docs/hero.svg)
 
